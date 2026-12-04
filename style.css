@@ -765,7 +765,6 @@ body.is-ltr .hero-grid { text-align: start; }
 }
 
 /* EN header: the English name only (user's call). The Arabic wordmark stays in AR and 中文. */
-html:not([lang^="zh"]):not([lang^="ar"]) .brand-logo { display: none; }
 html:not([lang^="zh"]):not([lang^="ar"]) .brandmark .brand-name.is-latin { font-size: 13px; letter-spacing: 0.09em; }
 
 /* Narrow phones: the brand and the language switch used to crowd each other and clip the logo. */

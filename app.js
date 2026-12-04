@@ -153,7 +153,7 @@
         document.documentElement.lang = lang === 'zh' ? 'zh-Hans' : lang;
         document.documentElement.dir = isAr(lang) ? 'rtl' : 'ltr';
         document.body.classList.toggle('is-ltr', !isAr(lang));
-        document.title = T('حاسبة إطعام — A Path to Jannah', 'Meal calculator — A Path to Jannah', '供餐计算器 — A Path to Jannah');
+        document.title = T('حاسبة إطعام — طريق الجنة', 'Meal calculator — طريق الجنة', '供餐计算器 — طريق الجنة');
         var md = document.querySelector('meta[name="description"]');
         if (md) md.setAttribute('content', T('اختاري المكونات، واكتبي عدد الأفراد، والحاسبة تطلعلك الكميات والتكلفة الكلية وتكلفة الفرد.', 'Pick your ingredients, enter the number of people, and the calculator works out the quantities, the total cost and the cost per person.', '选择食材、输入人数，计算器会算出用量、总成本和每人成本。'));
         if (isAr(lang)) return;
@@ -468,11 +468,11 @@
 
         h += '<footer class="site-foot"><div class="wrap">';
         h += '<div class="foot-grid">';
-        h += '<div><p class="foot-brand">' + T('طريق الجنة إطعام', 'A Path to Jannah', '通往天堂之路') + '</p><p>' + T('حاسبة بسيطة تساعدك تعرفي تكلفة وجبات الإطعام وتوصلها لمستحقيها. A Path to Jannah.', 'A simple calculator that helps you work out the cost of feeding meals and get them to the people who need them. A Path to Jannah.', '一个简单的计算器，帮你算清供餐成本，并把餐送到需要的人手里。A Path to Jannah.') + '</p></div>';
+        h += '<div><p class="foot-brand">' + T('طريق الجنة إطعام', 'طريق الجنة', '通往天堂之路') + '</p><p>' + T('حاسبة بسيطة تساعدك تعرفي تكلفة وجبات الإطعام وتوصلها لمستحقيها. طريق الجنة.', 'A simple calculator that helps you work out the cost of feeding meals and get them to the people who need them. طريق الجنة.', '一个简单的计算器，帮你算清供餐成本，并把餐送到需要的人手里。طريق الجنة.') + '</p></div>';
         h += '<div><h4>' + T('الحاسبة', 'Calculator', '计算器') + '</h4><ul><li><a href="#calculator">' + T('من البيت', 'From home', '在家做') + '</a></li><li><a href="#calculator">' + T('جاهزة أو حد بيعملها', 'Ready-made', '现成的') + '</a></li></ul></div>';
         h += '<div><h4>' + T('المصادر', 'Sources', '来源') + '</h4><ul><li>' + T('جروب «أفكار إطعام»', 'The «Meal ideas» group', '「供餐点子」群组') + '</li><li>' + T('أسعار سوق عامة', 'Public market prices', '公开市场价') + '</li><li>' + T('أدلة الجمعيات والدور', 'Charity and home directories', '协会与机构名录') + '</li></ul></div>';
         h += '</div>';
-        h += '<div class="foot-base"><span>© ' + num(2026) + ' A Path to Jannah</span><span>' + T('آخر تحديث للأسعار: {d}', 'Prices last updated: {d}', '价格最后更新：{d}', { d: dateStr() }) + '</span></div>';
+        h += '<div class="foot-base"><span>© ' + num(2026) + ' طريق الجنة</span><span>' + T('آخر تحديث للأسعار: {d}', 'Prices last updated: {d}', '价格最后更新：{d}', { d: dateStr() }) + '</span></div>';
         h += '</div></footer>';
 
         // Swap only what changed. Re-creating the sticky header on every pick made the logo
