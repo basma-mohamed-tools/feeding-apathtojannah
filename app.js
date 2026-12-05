@@ -8,7 +8,9 @@
         { id: 'en', name: 'English', locale: 'en-US' },
         { id: 'zh', name: '中文', locale: 'zh-CN' },
         { id: 'de', name: 'Deutsch', locale: 'de-DE' },
+        { id: 'fr', name: 'Français', locale: 'fr-FR' },
         { id: 'ru', name: 'Русский', locale: 'ru-RU' },
+        { id: 'es', name: 'Español', locale: 'es-ES' },
         { id: 'ms', name: 'Bahasa Melayu', locale: 'ms-MY' }
     ];
     function isAr(l) { return l === 'ar' || l === 'ar-SD'; }
@@ -132,6 +134,30 @@
         if (map[text] != null) return map[text];
         var en = DATA_I18N.en || {};
         return en[text] != null ? en[text] : text;
+    }
+    // The price as it was written, with any bracketed note or trailing breakdown cut off.
+    function priceLabel(text) {
+        if (text == null || text === '') return '';
+        return String(DT(text)).split(/[—–]| - |،/)[0].replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+    // A meal name with any delivery note in brackets taken out.
+    function cleanName(text) {
+        return String(DT(text))
+            .replace(/\(([^)]*)\)/g, function (all, inner) {
+                return /توصيل|جروب|حجز/.test(inner) ? ' ' : all;
+            })
+            .replace(/\s*[٠-٩0-9]+([.,٫][٠-٩0-9]+)?\s*ج(?![ا-ي])/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+    // Only meals with a real price stay on the page; "at cost" and empty prices drop out.
+    function priced(text) {
+        if (!text) return false;
+        var t = String(text);
+        if (t.indexOf('بسعر التكلفة') !== -1) return false;
+        if (t.indexOf('عند التوصيل') !== -1) return false;
+        if (t.indexOf('عند التواصل') !== -1) return false;
+        return true;
     }
     function num(n) { return isAr(state.lang) ? toAr(n) : String(n); }
     function convDigits(str) {
@@ -341,20 +367,68 @@
         if (missEl) missEl.textContent = t.missing.length ? T('من غير: ', 'Missing: ', '缺少：') + t.missing.map(function (l) { return DT(l.c.name); }).join(T('، ', ', ', '、')) + T('. أدخلي سعره عشان يتحسب.', '. Enter a price so it counts.', '。输入价格即可计入。') : '';
     }
 
+    function sellerCard(s) {
+        var picked = String(s.n) === String(state.readyId);
+        var h = '<article class="card seller' + (picked ? ' is-picked' : '') + '" data-ready="' + s.n + '" role="button" tabindex="0" aria-pressed="' + (picked ? 'true' : 'false') + '">';
+        h += '<h3 class="name">' + esc(cleanName(s.meal)) + '</h3>';
+        h += '<div class="card-foot"><span class="price-tag">' + priceLabel(s.priceText) + '</span></div></article>';
+        return h;
+    }
+
+    function sellerOption(s) {
+        return '<option value="' + esc(s.n) + '"' + (String(state.readyId) === String(s.n) ? ' selected' : '') + '>' + esc(cleanName(s.meal)) + ' — ' + priceLabel(s.priceText) + '</option>';
+    }
+
+    function selectedSeller() {
+        var L = D.sellers || [];
+        for (var i = 0; i < L.length; i++) if (String(L[i].n) === String(state.readyId)) return L[i];
+        return L[0] || null;
+    }
+
     function renderReadySteps() {
+        var list = [];
+        (D.sellers || []).forEach(function (s) { if (priced(s.priceText)) list.push(s); });
+        var compact = window.matchMedia && window.matchMedia('(max-width: 979px)').matches;
         var h = '';
         h += '<div class="calc-step">' + stepHead(1, T('اختاري الطريقة', 'Choose the way', '选择方式'));
         h += '<h3 class="calc-h">' + T('هتعمليها إزاي؟', 'How will you do it?', '你打算怎么做？') + '</h3>';
         h += tabsHtml();
-        h += '<p class="help">' + T('«من البيت» بنحسب المكونات والكميات، و«جاهزة أو حد بيعملها» بنراجع فيها الأماكن الموثقة قبل ما ننشر أي رقم.', '“From home” works out ingredients and quantities; “Ready-made” will list verified places once we have checked them.', '“在家做”按食材和用量计算；“现成的”将在核实后列出可核实的地点。') + '</p></div>';
-        h += '<div class="calc-step">';
-        h += '<div class="soon"><p class="soon-title">' + T('جاري البحث عن أماكن موثقة', 'Looking for verified places', '正在寻找可核实的地点') + '</p>';
-        h += '<p class="help">' + T('شلنا أرقام البائعين من الصفحة لحد ما نتأكد من الأماكن والأسعار. لو عندك مكان موثوق، ابعتيهولنا.', 'We have taken the sellers\' numbers off the page until we have verified the places and the prices. If you know a verified place, send it to us.', '我们已暂时移除卖家电话，直到核实地点和价格。如果你知道可核实的地点，请告诉我们。') + '</p></div>';
-        h += '</div>';
+        h += '<p class="help">' + T('«من البيت» بنحسب المكونات والكميات، و«جاهزة أو حد بيعملها» وجبات جاهزة.', '“From home” works out ingredients and quantities; “Ready-made” lists ready meals.', '“在家做”按食材和用量计算；“现成的”列出带估算价格的现成餐食。') + '</p></div>';
+        if (compact) {
+            h += '<div class="calc-step">' + stepHead(2, T('اختاري الوجبة', 'Choose the meal', '选择餐食'));
+            h += '<select class="seller-pick" id="seller-pick" aria-label="' + T('اختاري الوجبة', 'Choose the meal', '选择餐食') + '">';
+            h += list.map(sellerOption).join('');
+            h += '</select>';
+            h += '<p class="help">' + T('اختاري من القايمة، والسعر بيظهر تحت في النتيجة.', 'Pick from the list; the price shows in the result below.', '从列表中选择，价格会显示在下方结果中。') + '</p>';
+            h += '</div>';
+        } else {
+            h += '<div class="calc-step">' + stepHead(2, T('اختاري الوجبة', 'Choose the meal', '选择餐食'));
+            h += '<div class="cards-scroll">';
+            h += '<div class="cards">';
+            list.forEach(function (s) { h += sellerCard(s); });
+            h += '</div></div></div>';
+        }
+        h += goBlock('عدد الوجبات', 'meals', T('عدد الوجبات', 'Number of meals', '份数'), state.meals);
         return h;
     }
 
-    function renderReadyResult() { return ''; }
+    function renderReadyResult() {
+        if (!state.calculated) return '';
+        var s = selectedSeller();
+        if (!s) return '';
+        var n = Math.max(1, parseNum(state.meals) || 1);
+        var total = s.price != null ? s.price * n : null;
+        var h = '<div class="result-head"><p class="eyebrow">' + T('النتيجة', 'RESULT', '结果') + '</p><h2>' + T('حساب الوجبة الجاهزة', 'Ready meal total', '现成餐食合计') + '</h2></div>';
+        h += '<div class="ready-result">';
+        h += '<h3>' + esc(cleanName(s.meal)) + '</h3>';
+        h += '<div class="rr-rows">';
+        h += '<div class="rr-row"><span>' + T('سعر الوجبة', 'price per meal', '每份价格') + '</span><strong>' + (s.price != null ? money(s.price) + cur() : '—') + '</strong></div>';
+        h += '<div class="rr-row"><span>' + T('عدد الوجبات', 'meals', '份数') + '</span><strong>' + num(n) + '</strong></div>';
+        h += '<div class="rr-row total"><span>' + T('الإجمالي', 'total', '合计') + '</span><strong>' + (total != null ? money(total) + cur() : '—') + '</strong></div>';
+        h += '</div>';
+        h += '</div>';
+        return h;
+    }
 
     function refreshResult() {
         var el = document.getElementById('calc-result');
@@ -446,7 +520,8 @@
         h += '<div class="hero-copy"><p class="eyebrow">' + T('حاسبة إطعام', 'Meal calculator', '供餐计算器') + '</p>';
         h += '<h1>' + T('اعرفي تكلفة إطعامك قبل ما تبدأي', 'Know your feeding cost before you start', '开始供餐之前，先算清成本') + '</h1>';
         h += '<p class="lede">' + T('اختاري المكونات، اكتبي عدد الأفراد، والحاسبة تطلعلك الكميات وتكلفة الفرد والإجمالي. الأسعار عينات بتاريخها وتتعدل بإيدك على سوقك.', 'Pick your ingredients, enter the number of people, and the calculator works out the quantities, the cost per person and the total. Prices are dated samples you can edit to match your market.', '选择食材、输入人数，计算器会算出用量、每人成本和总额。价格是有日期的样本价，可以按你的市场价格修改。') + '</p>';
-        h += '<div class="hero-facts"><span>' + num((D.ideas || []).length) + T(' فكرة', ' ideas', ' 个点子') + '</span><span>' + num((D.orphanages || []).length + (D.places || []).length) + T(' مكان موثق', ' verified places', ' 个可核实地点') + '</span><span>' + T('أسعار {d}', 'Prices {d}', '价格 {d}', { d: dateStr() }) + '</span></div>';
+        var pricedMeals = (D.ideas || []).filter(function (x) { return priced(x.costText); }).length;
+        h += '<div class="hero-facts"><span>' + num(pricedMeals) + T(' وجبة', ' meals', ' 份餐食') + '</span><span>' + num((D.orphanages || []).length + (D.places || []).length) + T(' مكان موثق', ' verified places', ' 个可核实地点') + '</span></div>';
         h += '<div class="hero-actions"><a class="btn btn-primary" href="#calculator">' + T('ابدئي الحساب', 'Start calculating', '开始计算') + '</a><a class="btn btn-ghost" href="#ideas">' + T('أفكار إطعام جاهزة', 'Ready-made ideas', '现成供餐点子') + '</a><a class="btn btn-ghost" href="#orphanages">' + T('أماكن قريبة منك', 'Places near you', '附近的去处') + '</a></div>';
         h += '</div>';
         h += '</div></div></section>';
@@ -463,15 +538,20 @@
 
         h += '<section class="section" id="orphanages"><div class="wrap">' + renderPlaces() + '</div></section>';
 
-        h += '<div class="wrap"><p class="closing">' + T('الأسعار عينات مؤرخة ' + dateLabel + ' من جروب «أفكار إطعام» ومصادر سوق عامة، مش أسعار لحظية. مفيش طلب أو دفع بيحصل من الصفحة دي.', 'Prices are dated samples from the «Meal ideas» group and public market sources, not live prices. No order or payment happens on this page.', '价格是来自「供餐点子」群组和公开市场来源的样本价，不是实时价格。本页不下单、不付款。') + '</p></div>';
+        h += '<div class="wrap"><p class="closing">' + T('مفيش طلب أو دفع بيحصل من الصفحة دي.', 'No order or payment happens on this page.', '本页不下单、不付款。') + '</p></div>';
         h += '</main>';
 
         h += '<footer class="site-foot"><div class="wrap">';
         h += '<div class="foot-grid">';
         h += '<div><p class="foot-brand">' + T('طريق الجنة إطعام', 'طريق الجنة', '通往天堂之路') + '</p><p>' + T('حاسبة بسيطة تساعدك تعرفي تكلفة وجبات الإطعام وتوصلها لمستحقيها. طريق الجنة.', 'A simple calculator that helps you work out the cost of feeding meals and get them to the people who need them. طريق الجنة.', '一个简单的计算器，帮你算清供餐成本，并把餐送到需要的人手里。طريق الجنة.') + '</p></div>';
         h += '<div><h4>' + T('الحاسبة', 'Calculator', '计算器') + '</h4><ul><li><a href="#calculator">' + T('من البيت', 'From home', '在家做') + '</a></li><li><a href="#calculator">' + T('جاهزة أو حد بيعملها', 'Ready-made', '现成的') + '</a></li></ul></div>';
-        h += '<div><h4>' + T('المصادر', 'Sources', '来源') + '</h4><ul><li>' + T('جروب «أفكار إطعام»', 'The «Meal ideas» group', '「供餐点子」群组') + '</li><li>' + T('أسعار سوق عامة', 'Public market prices', '公开市场价') + '</li><li>' + T('أدلة الجمعيات والدور', 'Charity and home directories', '协会与机构名录') + '</li></ul></div>';
+        h += '<div><h4>' + T('المصادر', 'Sources', '来源') + '</h4><ul><li>' + T('أدلة الجمعيات والدور', 'Charity and home directories', '协会与机构名录') + '</li></ul></div>';
         h += '</div>';
+        // Non-Arabic pages carry a quiet note: the translation was made with a translator's
+        // help, and mistakes should come back to us. The Arabic page leaves it out.
+        if (!isAr(state.lang)) {
+            h += '<div class="foot-note"><p class="foot-trans">' + T('الترجمة اتعملت بمساعدة مترجم. لو لقيتي غلطة، قولي لنا ونصلحها.', "This translation was made with a translator's help. If you spot a mistake, tell us and we'll fix it.", '本页译文由译者协助完成。如发现错误，欢迎告诉我们，我们会更正。') + '</p></div>';
+        }
         h += '<div class="foot-base"><span>© ' + num(2026) + ' طريق الجنة</span><span>' + T('آخر تحديث للأسعار: {d}', 'Prices last updated: {d}', '价格最后更新：{d}', { d: dateStr() }) + '</span></div>';
         h += '</div></footer>';
 
@@ -506,41 +586,26 @@
     var EXP_SUBS = ['شنط', 'وجبات', 'تركيبات'];
 
     function ideaCard(x) {
-        var ready = x.src === 'ready';
         var h = '<article class="idea">';
-        h += '<span class="idea-src' + (ready ? ' is-ready' : '') + '">' +
-            (ready ? T('من حد بيعملها', 'Someone sells it ready', '现成有人做') : T('من البيت', 'From home', '自家做')) + '</span>';
-        h += '<h4>' + esc(DT(x.name)) + '</h4>';
+        h += '<h4>' + esc(cleanName(x.name)) + '</h4>';
         if (x.contents) h += '<p class="idea-contents">' + esc(DT(x.contents)) + '</p>';
-        if (x.costText) h += '<span class="price-tag">' + esc(DT(x.costText)) + '</span>';
+        h += '<span class="price-tag">' + priceLabel(x.costText) + '</span>';
         return h + '</article>';
     }
     // A real experience from the group: what one member actually fed, and what it cost her.
     function expCard(d) {
         var h = '<article class="idea is-exp">';
-        h += '<span class="idea-src is-exp">' + T('من الجروب', 'From the group', '来自群组') + '</span>';
-        h += '<h4>' + esc(DT(d.name)) + '</h4>';
-        if (d.note) h += '<p class="idea-contents">' + esc(DT(d.note)) + '</p>';
-        if (d.priceText) {
-            h += '<span class="price-tag">' + esc(DT(d.priceText)) + '</span>';
-        } else {
-            h += '<span class="price-tag is-missing">' + T('من غير إجمالي', 'no total given', '未给总额') + '</span>';
-            if (d.extra) h += '<p class="idea-extra">' + esc(DT(d.extra)) + '</p>';
-        }
+        h += '<h4>' + esc(cleanName(d.name)) + '</h4>';
+        h += '<span class="price-tag">' + priceLabel(d.priceText) + '</span>';
         return h + '</article>';
-    }
-    function expCaption() {
-        return T('تجارب أعضاء جروب «أفكار إطعام» بتاريخ ٣ ديسمبر ٢٠٢٦، بتكلفتها زي ما كتبوها. الأسعار بتتغير مع السوق.',
-            'Experiences shared by members of the «Meal ideas» group on 3 December 2026, each with the cost its own member wrote. Prices change with the market.',
-            '「供餐点子」群组成员在 2026 年 12 月 3 日分享的经验，成本按分享者本人写下的金额。价格随市场变化。');
     }
     function ideaTab(value, label, count, on, attr) {
         return '<button type="button" class="idea-tab' + (on ? ' is-on' : '') + '" ' + attr + '="' + value + '"' +
             ' aria-pressed="' + (on ? 'true' : 'false') + '">' + label + '<span class="idea-tab-n">' + num(count) + '</span></button>';
     }
     function renderIdeas() {
-        var ideas = (D.ideas || []);
-        var exps = (D.diy || []);
+        var ideas = (D.ideas || []).filter(function (x) { return priced(x.costText); });
+        var exps = []; // "real experiences" category removed at Basma's request (2026-12-04)
         if (!ideas.length) return '';
         var types = IDEA_TYPES.filter(function (t) {
             return ideas.some(function (x) { return x.type === t; });
@@ -565,11 +630,11 @@
 
         var h = '<section class="section" id="ideas"><div class="wrap">';
         h += '<div class="section-head ideas-head"><div><p class="eyebrow">' + T('أفكار إطعام', 'Meal ideas', '供餐点子') + '</p><h2>' + T('أفكار إطعام جاهزة', 'Ready-made meal ideas', '现成的供餐点子') + '</h2></div></div>';
-        h += '<p class="lede">' + T('أفكار من جروب «أفكار إطعام» — كل فكرة بمكوناتها، والسعر لو كان مكتوب في البوست.', 'Ideas from the «Meal ideas» Facebook group — each with its contents and a price only where the post had one.', '来自「供餐点子」Facebook 群组的点子——每项都有内容，只有原帖写了价格时才显示价格。') + '</p>';
+
         h += '<button type="button" class="btn btn-primary ideas-toggle" id="ideas-toggle" aria-expanded="' + (state.ideasOpen ? 'true' : 'false') + '" aria-controls="ideas-body">' +
             (state.ideasOpen
                 ? T('اخفي الأفكار', 'Hide the ideas', '收起点子')
-                : T('اعرضي {n} فكرة', 'Show the {n} ideas', '查看 {n} 个点子', { n: num(totalCount) })) +
+                : T('اعرضي الوجبات ({n})', 'Show the meals ({n})', '查看餐食（{n}）', { n: num(totalCount) })) +
             ' <span class="ideas-toggle-arrow">' + (state.ideasOpen ? '▲' : '▼') + '</span></button>';
         h += '<div id="ideas-body"' + (state.ideasOpen ? '' : ' hidden') + '>';
 
@@ -607,10 +672,6 @@
             h += '</div>';
         }
 
-        if (D.highlight && cur === 'all') {
-            h += '<div class="highlight"><p class="hl-label">' + T('تجربة تستاهل', 'WORTH READING', '值得一看') + '</p>';
-            h += '<h3>' + esc(DT(D.highlight.title)) + '</h3><p>' + esc(DT(D.highlight.body)) + '</p></div>';
-        }
 
         if (cur === 'all') {
             types.forEach(function (t) {
@@ -622,27 +683,23 @@
             if (exps.length) {
                 h += '<div class="block"><div class="cat-head"><h3>' + T('تجارب حقيقية', 'Real experiences', '真实经验') + '</h3><span class="count-pill">' + num(exps.length) + '</span></div><div class="idea-grid">';
                 exps.forEach(function (d) { h += expCard(d); });
-                h += '</div><p class="caption">' + expCaption() + '</p></div>';
+                h += '</div></div>';
             }
         } else if (cur === 'charity') {
             var good = ideas.filter(function (x) { return x.charity; });
-            h += '<p class="help">' + T('أفكار أصحابها كاتبين إنها صدقة أو خير أو توزيع على أسر وأطفال.', 'Ideas whose own posts frame them as charity or giving.', '发帖人自己写明是施舍或行善的点子。') + '</p>';
             h += '<div class="idea-grid is-single">';
             good.forEach(function (x) { h += ideaCard(x); });
             h += '</div>';
         } else if (cur === 'exp') {
             var expList = sub === 'all' ? exps : exps.filter(function (d) { return d.cat === sub; });
-            h += '<p class="help">' + T('اللي أعضاء الجروب طلعوه فعلاً من جيبهم، بمكوناته وتكلفته زي ما كتبها صاحب التجربة.', 'What group members actually paid out of their own pocket, with the contents and the cost each of them wrote down.', '群组成员实际自掏腰包做的事，含内容与本人写下的成本。') + '</p>';
             h += '<div class="idea-grid">';
             expList.forEach(function (d) { h += expCard(d); });
             h += '</div>';
             if (!expList.length) h += '<p class="help">' + T('مفيش تجارب في النوع ده لحد دلوقتي.', 'No experiences in this kind yet.', '这一类暂时没有经验。') + '</p>';
-            h += '<p class="caption">' + expCaption() + '</p>';
         } else if (cur === 'cheap') {
             var cheap = cheapIdeas.map(function (x) { return { p: x.priceFrom, html: ideaCard(x) }; })
                 .concat(cheapExps.map(function (d) { return { p: d.price, html: expCard(d) }; }))
                 .sort(function (a, b) { return a.p - b.p; });
-            h += '<p class="help">' + T('أفكار وتجارب مكتوب فيها سعر، مرتبة من الأرخص للأغلى. الأسعار زي ما كتبها أصحابها، مش عروض لحظية.', 'Ideas and experiences with a stated price, cheapest first. Prices are as their own posters wrote them, not live offers.', '写明价格的点子与经验，按从低到高排序。价格按发布者原文，不是实时报价。') + '</p>';
             h += '<div class="idea-grid is-single">';
             cheap.forEach(function (c) { h += c.html; });
             h += '</div>';
@@ -730,6 +787,14 @@
         try { window.scrollTo(0, Math.max(0, y)); } catch (err) { el.scrollIntoView(); }
     }
 
+    app.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var card = e.target.closest && e.target.closest('[data-ready]');
+        if (!card) return;
+        e.preventDefault();
+        card.click();
+    });
+
     app.addEventListener('click', function (e) {
         if (e.target.closest('#lang-open')) { openLangModal(); return; }
         var ideaBtn = e.target.closest('[data-idea]');
@@ -792,6 +857,18 @@
             state.placeKind = kindBtn.getAttribute('data-place-kind');
             var ky = window.pageYOffset || 0; render(); window.scrollTo(0, ky); return;
         }
+        var card = e.target.closest('[data-ready]');
+        if (card) {
+            state.readyId = card.getAttribute('data-ready');
+            var cards = app.querySelectorAll('[data-ready]');
+            for (var i = 0; i < cards.length; i++) {
+                var on = cards[i].getAttribute('data-ready') === String(state.readyId);
+                cards[i].classList.toggle('is-picked', on);
+                cards[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+            }
+            if (state.calculated) refreshResult();
+            return;
+        }
         if (e.target.closest('#calc-go')) {
             state.calculated = true;
             render();
@@ -845,6 +922,19 @@
 
     app.addEventListener('change', function (e) {
         var t = e.target;
+        if (t && t.id === 'seller-pick') {
+            // A dropdown reports its new value on 'change'; the click that opens it
+            // still carries the old value, so the pick has to be read here.
+            state.readyId = t.value;
+            var picked = app.querySelectorAll('[data-ready]');
+            for (var pi = 0; pi < picked.length; pi++) {
+                var isOn = picked[pi].getAttribute('data-ready') === String(state.readyId);
+                picked[pi].classList.toggle('is-picked', isOn);
+                picked[pi].setAttribute('aria-pressed', isOn ? 'true' : 'false');
+            }
+            if (state.calculated) refreshResult();
+            return;
+        }
         var toggleId = t.getAttribute && t.getAttribute('data-toggle');
         if (toggleId) {
             state.included[toggleId] = t.checked;

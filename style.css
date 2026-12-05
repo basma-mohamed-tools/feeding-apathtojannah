@@ -87,7 +87,7 @@ html[lang^="zh"] .brandmark .brand-name.is-latin {
 }
 .site-nav a:hover { color: var(--accent-deep); background: var(--accent-soft); }
 body.is-ltr .site-nav a { font-size: 12.5px; letter-spacing: 0.02em; }
-@media (min-width: 900px) { .site-nav { display: flex; } }
+@media (min-width: 768px) { .site-nav { display: flex; } }
 
 /* ---------- shared type ---------- */
 /* the reference's small letterspaced label: a short gold rule, then the words in green */
@@ -376,7 +376,7 @@ body.is-ltr .step-label { letter-spacing: 0.1em; text-transform: uppercase; font
 @media (max-width: 979px) { .lbl-long { display: none; } .lbl-short { display: inline; } }
 
 /* ---------- seller cards ---------- */
-.cards { display: grid; gap: 16px; grid-template-columns: 1fr; }
+.cards { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
 @media (min-width: 640px) { .cards { grid-template-columns: 1fr 1fr; } }
 @media (min-width: 1080px) { .cards { grid-template-columns: 1fr 1fr 1fr; } }
 .card {
@@ -456,6 +456,10 @@ footer.site-foot h4 {
 footer.site-foot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; }
 footer.site-foot a { color: var(--muted); text-decoration: none; transition: color 0.16s ease; }
 footer.site-foot a:hover { color: var(--accent-deep); }
+/* quiet note on the translated pages, with room for a contact line underneath */
+footer.site-foot .foot-note { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line); }
+footer.site-foot .foot-note p { font-size: 11.5px; line-height: 1.8; max-width: 62ch; }
+footer.site-foot .foot-note p + p { margin-top: 6px; }
 footer .foot-base {
     display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between;
     border-top: 1px solid var(--line-strong); margin-top: 44px; padding-top: 20px;
@@ -566,7 +570,7 @@ body.is-ltr .result-head h2 { font-family: var(--display-latin); font-weight: 70
 /* seller cards */
 .cards-scroll { padding: 4px 2px 8px; }
 @media (min-width: 980px) {
-    .cards-scroll { max-height: 620px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+    .cards-scroll { max-height: none; overflow: visible; }
 }
 .count-pill {
     display: inline-block; font-size: 12px; font-weight: 800; color: var(--accent-deep);
